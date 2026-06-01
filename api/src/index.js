@@ -1,7 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const { pool, connectWithRetry } = require('./db');
-const itemsRouter = require('./routes/items');
+const { router: itemsRouter, redisClient } = require('./routes/items');
 const ordersRouter = require('./routes/orders');
 
 const app = express();
@@ -17,14 +17,24 @@ app.use((req, res, next) => {
   next();
 });
 
-// Health check endpoint
+// Health check endpoint - checks DB and Redis
 app.get('/health', async (req, res) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ status: 'healthy', timestamp: new Date().toISOString() });
+    await redisClient.ping();
+    res.json({
+      status: 'healthy',
+      db: 'connected',
+      redis: 'connected',
+      timestamp: new Date().toISOString()
+    });
   } catch (error) {
     console.error('Health check failed:', error.message);
-    res.status(503).json({ status: 'unhealthy', error: error.message });
+    res.status(503).json({
+      status: 'unhealthy',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    });
   }
 });
 
